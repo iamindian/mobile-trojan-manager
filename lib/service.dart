@@ -78,15 +78,20 @@ class Service {
   Future<List> findUser(String keyword) {
     return _run(() async {
       const int pageSize = 100;
+      final String filter = (keyword ?? '').trim();
       final List<User> users = [];
       int offset = 0;
       int total = 0;
       do {
-        final response = await _request('GET', '/users', queryParameters: {
+        final Map<String, String> queryParameters = {
           'offset': '$offset',
           'limit': '$pageSize',
-          'username': keyword,
-        });
+        };
+        if (filter.isNotEmpty) {
+          queryParameters['username'] = filter;
+        }
+        final response =
+            await _request('GET', '/users', queryParameters: queryParameters);
         if (response.statusCode != HttpStatus.ok) {
           throw ApiException(_errorMessage(response));
         }
