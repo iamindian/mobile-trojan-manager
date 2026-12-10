@@ -75,6 +75,54 @@ class Service {
     });
   }
 
+  Future<List> resetPassword(int id, String password) {
+    return _run(() async {
+      if (id == null || id < 1) {
+        throw ApiException('The user has no valid ID.');
+      }
+      if (!RegExp(r'^[0-9]+$').hasMatch(password)) {
+        throw ApiException('Enter a numeric password.');
+      }
+      final response = await _request('PUT', '/resetPassword', body: {
+        'id': id,
+        'password': password,
+      });
+      if (response.statusCode != HttpStatus.noContent) {
+        throw ApiException(_errorMessage(response));
+      }
+      return null;
+    });
+  }
+
+  Future<List> extendUser(int id, int quantity) {
+    return _run(() async {
+      if (id == null || id < 1) {
+        throw ApiException('The user has no valid ID.');
+      }
+      if (quantity == null || quantity < 1) {
+        throw ApiException('Enter the number of months to add.');
+      }
+      final response = await _request('PUT', '/extendById', body: {
+        'id': id,
+        'quantity': quantity,
+      });
+      if (response.statusCode != HttpStatus.ok) {
+        throw ApiException(_errorMessage(response));
+      }
+      final dynamic decoded = jsonDecode(response.body);
+      if (decoded is Map && decoded['error'] is String) {
+        throw ApiException(decoded['error']);
+      }
+      if (decoded is Map && decoded.isEmpty) {
+        throw ApiException('User not found.');
+      }
+      if (decoded is! Map || decoded['username'] is! String) {
+        throw FormatException('The server returned an invalid user.');
+      }
+      return User.fromJson(Map<String, dynamic>.from(decoded));
+    });
+  }
+
   Future<List> findUser(String keyword) {
     return _run(() async {
       const int pageSize = 100;
@@ -150,7 +198,7 @@ class Service {
   }
 
   Future<_ApiResponse> _request(String method, String path,
-      {Map<String, String> queryParameters, Map<String, String> body}) async {
+      {Map<String, String> queryParameters, Map<String, dynamic> body}) async {
     if (_baseUri == null) {
       throw ApiException('Connect to a server first.');
     }
