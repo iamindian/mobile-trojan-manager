@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_search_bar/flutter_search_bar.dart';
 import 'service.dart';
 import 'user.dart';
+import 'validation.dart';
 
 void main() => runApp(StateContainer(child: new MyApp()));
 
@@ -165,11 +166,7 @@ class AddUserState extends State<AddUser> {
                             // This optional block of code can be used to run
                             // code when the user saves the form.
                           },
-                          validator: (String value) {
-                            RegExp re =RegExp(r"^\w+$",multiLine: true);
-                            print("username validation:" + re.hasMatch(value).toString());
-                            return re.hasMatch(value)?null:'underscore and alphanumeric are allowed';
-                          },
+                          validator: validateUsername,
                         ),
                         padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0),
                       ),
@@ -555,6 +552,14 @@ class ConnectState extends State<Connect>
                       List result;
                       switch (connected) {
                         case 0:
+                          final String usernameError =
+                              validateUsername(usernameCtl.text);
+                          if (usernameError != null) {
+                            Scaffold.of(context).showSnackBar(SnackBar(
+                              content: Text('Username: $usernameError'),
+                            ));
+                            return;
+                          }
                           result = await service.connect(
                               serverUrlCtl.text,
                               usernameCtl.text,
@@ -609,12 +614,14 @@ class ConnectState extends State<Connect>
             ),
             Padding(
               child: TextFormField(
+                autovalidate: true,
                 controller: usernameCtl,
                 decoration: const InputDecoration(
                   icon: Icon(Icons.person),
                   hintText: 'username',
                   labelText: 'Username',
                 ),
+                validator: validateUsername,
               ),
               padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0),
             ),
