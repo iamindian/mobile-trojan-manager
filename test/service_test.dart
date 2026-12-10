@@ -15,6 +15,10 @@ void main() {
   Map<String, dynamic> createdUser;
   bool issueCookie;
   bool failCreate;
+  Map<String, dynamic> resetBody;
+  Map<String, dynamic> extendBody;
+  int resetStatus;
+  dynamic extendResponse;
 
   setUp(() async {
     paths.clear();
@@ -24,6 +28,10 @@ void main() {
     createdUser = null;
     issueCookie = true;
     failCreate = false;
+    resetBody = null;
+    extendBody = null;
+    resetStatus = HttpStatus.noContent;
+    extendResponse = null;
     service = Service();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
@@ -43,7 +51,13 @@ void main() {
           request.response.headers.contentType = ContentType.json;
           request.response.write(jsonEncode({
             'users': [
-              {'username': 'alice', 'quota': -1}
+              {
+                'id': 7,
+                'username': 'alice',
+                'quota': -1,
+                'start': '2024-01-31T00:00:00.000Z',
+                'delta': '1',
+              }
             ],
             'total': 1,
           }));
@@ -56,6 +70,28 @@ void main() {
           request.response.write(jsonEncode(failCreate
               ? {'error': 'User already exists'}
               : {'username': createdUser['username'], 'quota': -1}));
+          break;
+        case '/api/resetPassword':
+          userCookie = request.headers.value(HttpHeaders.cookieHeader);
+          resetBody = jsonDecode(await utf8.decoder.bind(request).join());
+          request.response.statusCode = resetStatus;
+          if (resetStatus != HttpStatus.noContent) {
+            request.response.headers.contentType = ContentType.json;
+            request.response.write(jsonEncode({'error': 'User not found'}));
+          }
+          break;
+        case '/api/extendById':
+          userCookie = request.headers.value(HttpHeaders.cookieHeader);
+          extendBody = jsonDecode(await utf8.decoder.bind(request).join());
+          request.response.headers.contentType = ContentType.json;
+          request.response.write(jsonEncode(extendResponse ??
+              {
+                'id': extendBody['id'],
+                'username': 'alice',
+                'quota': -1,
+                'start': '2024-01-31T00:00:00.000Z',
+                'delta': 1 + extendBody['quantity'],
+              }));
           break;
         case '/api/signout':
           request.response.statusCode = HttpStatus.noContent;
@@ -80,7 +116,13 @@ void main() {
     final List users = await service.findUser('ali');
     expect(users[0], 0);
     expect(users[1].single.username, 'alice');
+<<<<<<< HEAD
     expect(usersQuery, {'offset': '0', 'limit': '100', 'username': 'ali'});
+=======
+    expect(users[1].single.id, 7);
+    expect(users[1].single.delta, 1);
+    expect(users[1].single.expiry, DateTime.utc(2024, 2, 29));
+>>>>>>> refs/remotes/origin/master
     expect(userCookie, 'access_token=test-session');
 
     final List added = await service.addUser('bob', 'password');
@@ -117,5 +159,53 @@ void main() {
     expect(await service.connect(baseUrl, 'admin', 'secret'), [0, null]);
     expect(await service.addUser('bob', 'password'),
         [1, 'User already exists']);
+  });
+
+  test('resets a user password by ID', () async {
+    final String baseUrl = 'http://${server.address.address}:${server.port}/api';
+    expect(await service.connect(baseUrl, 'admin', 'secret'), [0, null]);
+    expect(await service.resetPassword(7, '123456'), [0, null]);
+    expect(resetBody, {'id': 7, 'password': '123456'});
+    expect(userCookie, 'access_token=test-session');
+    expect(paths, ['/api/signin', '/api/resetPassword']);
+  });
+
+  test('rejects non-numeric passwords before contacting the server', () async {
+    final String baseUrl = 'http://${server.address.address}:${server.port}/api';
+    expect(await service.connect(baseUrl, 'admin', 'secret'), [0, null]);
+    expect(await service.resetPassword(7, 'abc'), [1, 'Enter a numeric password.']);
+    expect(await service.resetPassword(null, '123'),
+        [1, 'The user has no valid ID.']);
+    expect(paths, ['/api/signin']);
+  });
+
+  test('reports password reset errors', () async {
+    resetStatus = HttpStatus.notFound;
+    final String baseUrl = 'http://${server.address.address}:${server.port}/api';
+    expect(await service.connect(baseUrl, 'admin', 'secret'), [0, null]);
+    expect(await service.resetPassword(7, '123'), [1, 'User not found']);
+  });
+
+  test('renews a user by ID and returns the updated user', () async {
+    final String baseUrl = 'http://${server.address.address}:${server.port}/api';
+    expect(await service.connect(baseUrl, 'admin', 'secret'), [0, null]);
+    final List result = await service.extendUser(7, 3);
+    expect(result[0], 0);
+    expect(result[1].username, 'alice');
+    expect(result[1].delta, 4);
+    expect(extendBody, {'id': 7, 'quantity': 3});
+    expect(userCookie, 'access_token=test-session');
+    expect(paths, ['/api/signin', '/api/extendById']);
+  });
+
+  test('reports renewal failures', () async {
+    final String baseUrl = 'http://${server.address.address}:${server.port}/api';
+    expect(await service.connect(baseUrl, 'admin', 'secret'), [0, null]);
+    expect(await service.extendUser(7, 0),
+        [1, 'Enter the number of months to add.']);
+    extendResponse = {};
+    expect(await service.extendUser(7, 1), [1, 'User not found.']);
+    extendResponse = {'error': 'database unavailable'};
+    expect(await service.extendUser(7, 1), [1, 'database unavailable']);
   });
 }

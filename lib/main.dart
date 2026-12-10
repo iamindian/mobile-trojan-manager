@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_search_bar/flutter_search_bar.dart';
 import 'service.dart';
+import 'user.dart';
 
 void main() => runApp(StateContainer(child: new MyApp()));
 
@@ -260,14 +261,239 @@ class LsUserState extends State<LsUser> {
               child: ListView.builder(
                 itemCount: users.length,
                 itemBuilder: (context, index) {
-                  final item = users[index].username;
+                  final User user = users[index];
                   return ListTile(
-                    title: Text('$item',
+                    title: Text('${user.username}',
                         style: TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text(expiryLabel(user)),
+                    trailing: Icon(Icons.chevron_right),
+                    onTap: () async {
+                      final User updated = await Navigator.of(context).push(
+                        MaterialPageRoute<User>(
+                            builder: (context) => UserDetail(user: user)),
+                      );
+                      if (updated != null && mounted) {
+                        setState(() {
+                          users[index] = updated;
+                        });
+                      }
+                    },
                   );
                 },
               ),
             ))));
+  }
+}
+
+String expiryLabel(User user) {
+  final DateTime expiry = user.expiry;
+  if (expiry == null) {
+    return 'Expiry unknown';
+  }
+  final DateTime local = expiry.toLocal();
+  final String date = '${local.year}-'
+      '${local.month.toString().padLeft(2, '0')}-'
+      '${local.day.toString().padLeft(2, '0')}';
+  return user.isExpired ? 'Expired $date' : 'Expires $date';
+}
+
+class UserDetail extends StatefulWidget {
+  final User user;
+
+  UserDetail({Key key, @required this.user}) : super(key: key);
+
+  @override
+  UserDetailState createState() {
+    return UserDetailState();
+  }
+}
+
+class UserDetailState extends State<UserDetail> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<FormState> _renewKey = GlobalKey<FormState>();
+  final GlobalKey<FormState> _passwordKey = GlobalKey<FormState>();
+  TextEditingController monthsCtl = TextEditingController(text: '1');
+  TextEditingController passwordCtl = TextEditingController();
+  User user;
+  bool changed = false;
+  bool renewing = false;
+  bool resetting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    user = widget.user;
+  }
+
+  @override
+  void dispose() {
+    monthsCtl.dispose();
+    passwordCtl.dispose();
+    super.dispose();
+  }
+
+  void showMessage(String message) {
+    _scaffoldKey.currentState.showSnackBar(SnackBar(
+      duration: new Duration(seconds: 2),
+      content: Text(message, textAlign: TextAlign.center),
+    ));
+  }
+
+  Future<void> renew() async {
+    if (!_renewKey.currentState.validate()) {
+      return;
+    }
+    final int months = int.parse(monthsCtl.text.trim());
+    setState(() {
+      renewing = true;
+    });
+    Service service = StateContainer.of(context).service;
+    List result = await service.extendUser(user.id, months);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      renewing = false;
+      if (result[0] == 0) {
+        user = result[1];
+        changed = true;
+      }
+    });
+    showMessage(result[0] == 0
+        ? '${user.username} has been renewed for $months month(s).'
+        : '${result[1]}');
+  }
+
+  Future<void> resetPassword() async {
+    if (!_passwordKey.currentState.validate()) {
+      return;
+    }
+    setState(() {
+      resetting = true;
+    });
+    Service service = StateContainer.of(context).service;
+    List result = await service.resetPassword(user.id, passwordCtl.text);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      resetting = false;
+      if (result[0] == 0) {
+        passwordCtl.clear();
+      }
+    });
+    showMessage(
+        result[0] == 0 ? 'Password reset successfully.' : '${result[1]}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool busy = renewing || resetting;
+    return WillPopScope(
+        onWillPop: () async {
+          Navigator.of(context).pop(changed ? user : null);
+          return false;
+        },
+        child: Scaffold(
+            key: _scaffoldKey,
+            appBar: AppBar(
+              title: Text(user.username ?? 'User'),
+            ),
+            body: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    ListTile(
+                      leading: Icon(Icons.account_box),
+                      title: Text(user.username ?? ''),
+                      subtitle: Text(expiryLabel(user)),
+                    ),
+                    Divider(),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(0.0, 10.0, 0.0, 0.0),
+                      child: Text('Renew expiration',
+                          style: Theme.of(context).textTheme.title),
+                    ),
+                    Form(
+                      key: _renewKey,
+                      child: TextFormField(
+                        controller: monthsCtl,
+                        enabled: !busy,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          icon: Icon(Icons.calendar_today),
+                          labelText: 'Month quantity',
+                        ),
+                        validator: (String value) {
+                          final int months = int.tryParse(value.trim());
+                          if (months == null || months < 1 || months > 255) {
+                            return 'Enter a number of months from 1 to 255';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(0.0, 10.0, 0.0, 0.0),
+                      child: RaisedButton.icon(
+                        color: Colors.green,
+                        textColor: Colors.white,
+                        icon: renewing
+                            ? SizedBox(
+                                width: 16.0,
+                                height: 16.0,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2.0,
+                                    valueColor:
+                                        AlwaysStoppedAnimation(Colors.white)))
+                            : Icon(Icons.autorenew),
+                        label: Text('Renew'),
+                        onPressed: busy ? null : renew,
+                      ),
+                    ),
+                    Divider(),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(0.0, 10.0, 0.0, 0.0),
+                      child: Text('Reset password',
+                          style: Theme.of(context).textTheme.title),
+                    ),
+                    Form(
+                      key: _passwordKey,
+                      child: TextFormField(
+                        controller: passwordCtl,
+                        enabled: !busy,
+                        obscureText: true,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          icon: Icon(Icons.lock),
+                          labelText: 'New password',
+                          helperText: 'Numbers only',
+                        ),
+                        validator: (String value) {
+                          return RegExp(r'^[0-9]+$').hasMatch(value)
+                              ? null
+                              : 'Enter a numeric password.';
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(0.0, 10.0, 0.0, 0.0),
+                      child: RaisedButton.icon(
+                        color: Colors.amber,
+                        icon: resetting
+                            ? SizedBox(
+                                width: 16.0,
+                                height: 16.0,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2.0))
+                            : Icon(Icons.vpn_key),
+                        label: Text('Reset password'),
+                        onPressed: busy ? null : resetPassword,
+                      ),
+                    ),
+                  ],
+                ))));
   }
 }
 
