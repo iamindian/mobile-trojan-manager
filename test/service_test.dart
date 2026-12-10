@@ -116,13 +116,10 @@ void main() {
     final List users = await service.findUser('ali');
     expect(users[0], 0);
     expect(users[1].single.username, 'alice');
-<<<<<<< HEAD
     expect(usersQuery, {'offset': '0', 'limit': '100', 'username': 'ali'});
-=======
     expect(users[1].single.id, 7);
     expect(users[1].single.delta, 1);
     expect(users[1].single.expiry, DateTime.utc(2024, 2, 29));
->>>>>>> refs/remotes/origin/master
     expect(userCookie, 'access_token=test-session');
 
     final List added = await service.addUser('bob', 'password');
