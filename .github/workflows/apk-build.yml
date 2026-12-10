@@ -2,7 +2,8 @@ name: Build APK
 
 on:
   push:
-    branches: [apk-build-v1.0.0]
+    branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,6 +26,8 @@ jobs:
         with:
           flutter-version: 1.5.4-hotfix.2
           channel: stable
+      - name: Test REST API integration
+        run: flutter test test/service_test.dart
       - name: Build release APK with arm + arm64 (debug-signed, per android/app/build.gradle)
         run: |
           printf 'keyAlias=androiddebugkey\nkeyPassword=android\nstoreFile=%s/.android/debug.keystore\nstorePassword=android\n' "$HOME" > android/key.properties

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_search_bar/flutter_search_bar.dart';
 import 'service.dart';
-import 'dart:developer';
 
 void main() => runApp(StateContainer(child: new MyApp()));
 
@@ -29,6 +27,13 @@ class StateContainerState extends State<StateContainer> {
   StateContainerState() {
     service = new Service();
   }
+
+  @override
+  void dispose() {
+    service.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return _InheritedStateContainer(data: this, child: widget.child);
@@ -66,7 +71,7 @@ class MyApp extends StatelessWidget {
               appBar: AppBar(
                 bottom: TabBar(
                   tabs: [
-                    Tab(icon: Icon(Icons.storage)),
+                    Tab(icon: Icon(Icons.cloud)),
                     Tab(icon: Icon(Icons.people)),
                     Tab(icon: Icon(Icons.person)),
                   ],
@@ -79,11 +84,6 @@ class MyApp extends StatelessWidget {
             ))
         //Connect(title: 'Mobile Trojan Manager')),
 
-        /* routes: <String,WidgetBuilder>{
-        '/setting':(BuildContext context) => Connect(),
-        '/addUser':(BuildContext context) => AddUser(),
-        '/delUser':(BuildContext context) => LsUser()
-      }, */
         );
   }
 }
@@ -99,7 +99,6 @@ class AddUserState extends State<AddUser> {
   bool isLoading = false;
   TextEditingController usernameCtl = TextEditingController();
   TextEditingController passwordCtl = TextEditingController();
-  TextEditingController quotaCtl = TextEditingController();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   @override
   Widget build(BuildContext context) {
@@ -120,8 +119,8 @@ class AddUserState extends State<AddUser> {
                       isLoading = true;
                     });
                     Service service = StateContainer.of(context).service;
-                    List added = await service.addUser(usernameCtl.text,
-                        passwordCtl.text, int.parse(quotaCtl.text));
+                    List added =
+                        await service.addUser(usernameCtl.text, passwordCtl.text);
                     setState(() {
                       isLoading = false;
                     });
@@ -191,25 +190,6 @@ class AddUserState extends State<AddUser> {
                         ),
                         padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0),
                       ),
-                      Padding(
-                        child: TextFormField(
-                          keyboardType: TextInputType.number,
-                          controller: quotaCtl,
-                          decoration: const InputDecoration(
-                            icon: Icon(Icons.data_usage),
-                            hintText: 'abcde',
-                            labelText: 'Quota',
-                          ),
-                          onSaved: (String value) {
-                            // This optional block of code can be used to run
-                            // code when the user saves the form.
-                          },
-                          validator: (String value) {
-                            return null;
-                          },
-                        ),
-                        padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0),
-                      )
                     ],
                   ))));
   }
@@ -225,9 +205,7 @@ class LsUser extends StatefulWidget {
 class LsUserState extends State<LsUser> {
   String username;
   bool isLoading = false;
-  List selectedUsers = List.from([]);
   List users = [];
-  dynamic last;
   TextEditingController kwCtl = TextEditingController();
   findUser(keyword) async {
     if (keyword == ''){
@@ -288,80 +266,9 @@ class LsUserState extends State<LsUser> {
                 itemCount: users.length,
                 itemBuilder: (context, index) {
                   final item = users[index].username;
-                  return Dismissible(
-                    // Each Dismissible must contain a Key. Keys allow Flutter to
-                    // uniquely identify Widgets.
-                    key: Key(item),
-                    // We also need to provide a function that tells our app
-                    // what to do after an item has been swiped away.
-                    onDismissed: (direction) async {
-                      // Remove the item from our data source.
-                      setState(() {
-                        last = users.removeAt(index);
-                      });
-
-                      // Then show a snackbar!
-                      Scaffold.of(context)
-                          .showSnackBar(SnackBar(
-                              content: SizedBox(
-                                  height:
-                                      MediaQuery.of(context).size.height * 0.05,
-                                  width: MediaQuery.of(context).size.width,
-                                  child: Row(children: [
-                                    Expanded(
-                                        child: Center(
-                                            child: Text("$item deleted",
-                                                style: TextStyle(
-                                                    fontWeight:
-                                                        FontWeight.bold)))),
-                                    Expanded(
-                                        child: Center(
-                                            child: FlatButton(
-                                      child: Text('Undo',
-                                          textAlign: TextAlign.right,
-                                          style: TextStyle(color: Colors.red)),
-                                      padding: EdgeInsets.only(left: 5.0),
-                                      onPressed: () {
-                                        setState(() {
-                                          users.add(last);
-                                          Scaffold.of(context)
-                                              .removeCurrentSnackBar();
-                                        });
-                                      },
-                                    )))
-                                  ]))))
-                          .closed
-                          .then((reason) async {
-                        if (reason == SnackBarClosedReason.timeout) {
-                          Service service = StateContainer.of(context).service;
-                          List deleted = await service.delUser(last.username);
-                          if (deleted[0] == 1) {
-                            Scaffold.of(context).showSnackBar(SnackBar(
-                              duration: new Duration(seconds: 2),
-                              content: Text(
-                                  'User removed unsuccessfully. ${deleted[1]}',
-                                  textAlign: TextAlign.center),
-                            ));
-                          }
-                        }
-                      });
-                    },
-                    // Show a red background as the item is swiped away
-                    background: Container(
-                      color:Colors.red,
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child:Text(
-                          'delete',
-                          style:TextStyle(
-                            color: Colors.yellow
-                          ))
-                      ),
-
-                    ),
-                    child: ListTile(
-                        title: Text('$item',
-                            style: TextStyle(fontWeight: FontWeight.bold))),
+                  return ListTile(
+                    title: Text('$item',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                   );
                 },
               ),
@@ -391,11 +298,9 @@ class Connect extends StatefulWidget {
 class ConnectState extends State<Connect>
     with AutomaticKeepAliveClientMixin<Connect> {
   int connected = 0;
-  TextEditingController hostCtl = TextEditingController();
+  TextEditingController serverUrlCtl = TextEditingController();
   TextEditingController usernameCtl = TextEditingController();
   TextEditingController passwordCtl = TextEditingController();
-  TextEditingController databaseCtl = TextEditingController();
-  TextEditingController portCtl = TextEditingController();
 
  
   @override
@@ -414,22 +319,31 @@ class ConnectState extends State<Connect>
                       switch (connected) {
                         case 0:
                           result = await service.connect(
-                              hostCtl.text,
-                              int.parse(portCtl.text),
+                              serverUrlCtl.text,
                               usernameCtl.text,
-                              passwordCtl.text,
-                              databaseCtl.text);
+                              passwordCtl.text);
                           setState(() {
                             if (result[0] == 0) {
                               connected = 1;
                             }
                           });
+                          if (result[0] != 0) {
+                            Scaffold.of(context).showSnackBar(SnackBar(
+                              content: Text('${result[1]}'),
+                            ));
+                          }
                           break;
                         case 1:
-                          await service.close();
-                          setState(() {
-                            connected = 0;
-                          });
+                          result = await service.close();
+                          if (result[0] == 0) {
+                            setState(() {
+                              connected = 0;
+                            });
+                          } else {
+                            Scaffold.of(context).showSnackBar(SnackBar(
+                              content: Text('${result[1]}'),
+                            ));
+                          }
                           break;
                       }
                     },
@@ -439,52 +353,36 @@ class ConnectState extends State<Connect>
                   ),
                 )),
         appBar: AppBar(
-          title: Text('Database'),
+          title: Text('REST API'),
         ),
         body: Container(
           child: SingleChildScrollView(child:Column(
           children: <Widget>[
             Padding(
               child: TextFormField(
-                //initialValue: '',
-                controller: hostCtl,
+                controller: serverUrlCtl,
+                keyboardType: TextInputType.url,
                 decoration: const InputDecoration(
-                  icon: Icon(Icons.home),
-                  hintText: '127.0.0.1 or db.example.com',
-                  labelText: 'Host',
+                  icon: Icon(Icons.link),
+                  hintText: 'https://manager.example.com/api',
+                  labelText: 'Server URL',
                 ),
-                onSaved: (String value) {
-                  // This optional block of code can be used to run
-                  // code when the user saves the form.
-                },
-                validator: (String value) {
-                  return null;
-                },
               ),
               padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0),
             ),
             Padding(
               child: TextFormField(
-                //initialValue: setting.user,
                 controller: usernameCtl,
                 decoration: const InputDecoration(
                   icon: Icon(Icons.person),
                   hintText: 'username',
                   labelText: 'Username',
                 ),
-                onSaved: (String value) {
-                  // This optional block of code can be used to run
-                  // code when the user saves the form.
-                },
-                validator: (String value) {
-                  return null;
-                },
               ),
               padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0),
             ),
             Padding(
               child: TextFormField(
-                //initialValue: setting.password,
                 obscureText: true,
                 controller: passwordCtl,
                 decoration: const InputDecoration(
@@ -492,55 +390,9 @@ class ConnectState extends State<Connect>
                   hintText: 'password',
                   labelText: 'Password',
                 ),
-                onSaved: (String value) {
-                  // This optional block of code can be used to run
-                  // code when the user saves the form.
-                },
-                validator: (String value) {
-                  return null;
-                },
               ),
               padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0),
             ),
-            Padding(
-              child: TextFormField(
-                //initialValue: setting.db,
-                controller: databaseCtl,
-                decoration: const InputDecoration(
-                  icon: Icon(Icons.storage),
-                  hintText: 'trojan',
-                  labelText: 'Database',
-                ),
-                onSaved: (String value) {
-                  // This optional block of code can be used to run
-                  // code when the user saves the form.
-                },
-                validator: (String value) {
-                  return null;
-                },
-              ),
-              padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0),
-            ),
-            Padding(
-                child: TextFormField(
-                  keyboardType: TextInputType.number,
-                  //initialValue: '',
-                  controller: portCtl,
-                  decoration: const InputDecoration(
-                    icon: Icon(Icons.settings_input_composite),
-                    hintText: '3306',
-                    labelText: 'Port',
-                  ),
-                  inputFormatters: [WhitelistingTextInputFormatter.digitsOnly],
-                  onSaved: (String value) {
-                    // This optional block of code can be used to run
-                    // code when the user saves the form.
-                  },
-                  validator: (String value) {
-                    return null;
-                  },
-                ),
-                padding: EdgeInsets.fromLTRB(10.0, 5.0, 10.0, 5.0))
           ],
         ))));
   }

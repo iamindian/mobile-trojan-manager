@@ -1,7 +1,17 @@
 class User {
-  String username;
-  int quota;
+  final String username;
+  final int quota;
+
   User({this.username, this.quota});
+
+  factory User.fromJson(Map<String, dynamic> json) {
+    final dynamic quota = json['quota'];
+    return User(
+      username: json['username'] as String,
+      quota: quota is int ? quota : int.tryParse('$quota') ?? -1,
+    );
+  }
+
   static List<User> getUsers() {
     return <User>[
       User(username: 'Darren', quota: 100),
