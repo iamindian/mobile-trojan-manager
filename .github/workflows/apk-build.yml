@@ -1,0 +1,38 @@
+name: Build APK
+
+on:
+  push:
+    branches: [apk-build-v1.0.0]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install Android SDK packages
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-27" "build-tools;28.0.3" >/dev/null
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '8'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: 1.5.4-hotfix.2
+          channel: stable
+      - name: Build release APK with arm + arm64 (debug-signed, per android/app/build.gradle)
+        run: |
+          printf 'keyAlias=androiddebugkey\nkeyPassword=android\nstoreFile=%s/.android/debug.keystore\nstorePassword=android\n' "$HOME" > android/key.properties
+          flutter build apk --release --target-platform android-arm,android-arm64
+          ls -la build/app/outputs/apk/release/
+          unzip -l build/app/outputs/apk/release/app-release.apk | grep 'lib/'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mobile-trojan-manager-apk
+          path: build/app/outputs/apk/release/*.apk
+          if-no-files-found: error
