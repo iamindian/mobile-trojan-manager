@@ -17,7 +17,7 @@ jobs:
         run: |
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-27" "build-tools;28.0.3" >/dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-27" "platforms;android-28" "build-tools;28.0.3" >/dev/null
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -27,7 +27,7 @@ jobs:
           flutter-version: 1.5.4-hotfix.2
           channel: stable
       - name: Test REST API integration
-        run: flutter test test/service_test.dart
+        run: flutter test test/service_test.dart test/settings_test.dart
       - name: Build release APK with arm + arm64 (debug-signed, per android/app/build.gradle)
         run: |
           printf 'keyAlias=androiddebugkey\nkeyPassword=android\nstoreFile=%s/.android/debug.keystore\nstorePassword=android\n' "$HOME" > android/key.properties

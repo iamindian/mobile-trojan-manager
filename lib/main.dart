@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_search_bar/flutter_search_bar.dart';
 import 'service.dart';
+import 'settings.dart';
 import 'user.dart';
 
 void main() => runApp(StateContainer(child: new MyApp()));
@@ -519,11 +520,36 @@ class Connect extends StatefulWidget {
 class ConnectState extends State<Connect>
     with AutomaticKeepAliveClientMixin<Connect> {
   int connected = 0;
+  final SettingsStore settingsStore = SettingsStore();
   TextEditingController serverUrlCtl = TextEditingController();
   TextEditingController usernameCtl = TextEditingController();
   TextEditingController passwordCtl = TextEditingController();
 
- 
+  @override
+  void initState() {
+    super.initState();
+    _restoreSettings();
+  }
+
+  Future<void> _restoreSettings() async {
+    final List result = await settingsStore.load();
+    if (!mounted || result[0] != 0) {
+      return;
+    }
+    final ConnectionSettings settings = result[1];
+    setState(() {
+      if (serverUrlCtl.text.isEmpty) {
+        serverUrlCtl.text = settings.serverUrl;
+      }
+      if (usernameCtl.text.isEmpty) {
+        usernameCtl.text = settings.username;
+      }
+      if (passwordCtl.text.isEmpty) {
+        passwordCtl.text = settings.password;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     Service service = StateContainer.of(context).service;
@@ -551,6 +577,18 @@ class ConnectState extends State<Connect>
                           if (result[0] != 0) {
                             Scaffold.of(context).showSnackBar(SnackBar(
                               content: Text('${result[1]}'),
+                            ));
+                            break;
+                          }
+                          final List saved =
+                              await settingsStore.save(ConnectionSettings(
+                            serverUrl: serverUrlCtl.text.trim(),
+                            username: usernameCtl.text,
+                            password: passwordCtl.text,
+                          ));
+                          if (saved[0] != 0) {
+                            Scaffold.of(context).showSnackBar(SnackBar(
+                              content: Text('${saved[1]}'),
                             ));
                           }
                           break;
