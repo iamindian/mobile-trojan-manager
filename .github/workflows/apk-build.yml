@@ -28,11 +28,14 @@ jobs:
       - name: Build release APK with arm + arm64 (debug-signed, per android/app/build.gradle)
         run: |
           printf 'keyAlias=androiddebugkey\nkeyPassword=android\nstoreFile=%s/.android/debug.keystore\nstorePassword=android\n' "$HOME" > android/key.properties
-          flutter build apk --release --target-platform android-arm,android-arm64
-          ls -la build/app/outputs/apk/release/
-          unzip -l build/app/outputs/apk/release/app-release.apk | grep 'lib/'
+          mkdir -p out
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/apk/release/app-release.apk out/mobile-trojan-manager-v1.0.0-arm64-v8a.apk
+          flutter build apk --release --target-platform android-arm
+          cp build/app/outputs/apk/release/app-release.apk out/mobile-trojan-manager-v1.0.0-armeabi-v7a.apk
+          for f in out/*.apk; do echo "$f"; unzip -l "$f" | grep 'lib/'; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mobile-trojan-manager-apk
-          path: build/app/outputs/apk/release/*.apk
+          path: out/*.apk
           if-no-files-found: error
