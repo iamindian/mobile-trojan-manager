@@ -10,6 +10,7 @@ void main() {
   Service service;
   final List<String> paths = [];
   Map<String, String> signinQuery;
+  Map<String, String> usersQuery;
   String userCookie;
   Map<String, dynamic> createdUser;
   bool issueCookie;
@@ -22,6 +23,7 @@ void main() {
   setUp(() async {
     paths.clear();
     signinQuery = null;
+    usersQuery = null;
     userCookie = null;
     createdUser = null;
     issueCookie = true;
@@ -44,6 +46,7 @@ void main() {
           request.response.statusCode = HttpStatus.ok;
           break;
         case '/api/users':
+          usersQuery = request.uri.queryParameters;
           userCookie = request.headers.value(HttpHeaders.cookieHeader);
           request.response.headers.contentType = ContentType.json;
           request.response.write(jsonEncode({
@@ -113,6 +116,7 @@ void main() {
     final List users = await service.findUser('ali');
     expect(users[0], 0);
     expect(users[1].single.username, 'alice');
+    expect(usersQuery, {'offset': '0', 'limit': '100', 'username': 'ali'});
     expect(users[1].single.id, 7);
     expect(users[1].single.delta, 1);
     expect(users[1].single.expiry, DateTime.utc(2024, 2, 29));
@@ -128,6 +132,15 @@ void main() {
       '/api/adduser',
       '/api/signout',
     ]);
+  });
+
+  test('lists all users when the filter is blank', () async {
+    final String baseUrl = 'http://${server.address.address}:${server.port}/api';
+    expect(await service.connect(baseUrl, 'admin', 'secret'), [0, null]);
+    final List users = await service.findUser('  ');
+    expect(users[0], 0);
+    expect(users[1].single.username, 'alice');
+    expect(usersQuery, {'offset': '0', 'limit': '100'});
   });
 
   test('rejects a successful sign-in without an access token', () async {

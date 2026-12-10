@@ -209,11 +209,6 @@ class LsUserState extends State<LsUser> {
   List users = [];
   TextEditingController kwCtl = TextEditingController();
   findUser(keyword) async {
-    if (keyword == ''){
-         setState(() {
-            users = [];
-        });
-    }
     Service service = StateContainer.of(context).service;
     List list = await service.findUser(keyword);
     if (list[0] == 1) {
