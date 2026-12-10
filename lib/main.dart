@@ -206,11 +206,27 @@ class LsUser extends StatefulWidget {
 class LsUserState extends State<LsUser> {
   String username;
   bool isLoading = false;
+  bool loadedInitially = false;
   List users = [];
   TextEditingController kwCtl = TextEditingController();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Fetch every user as soon as the tab is first displayed so the list is
+    // populated without requiring a search or a pull-to-refresh.
+    if (!loadedInitially) {
+      loadedInitially = true;
+      findUser(kwCtl.text);
+    }
+  }
+
   findUser(keyword) async {
     Service service = StateContainer.of(context).service;
     List list = await service.findUser(keyword);
+    if (!mounted) {
+      return;
+    }
     if (list[0] == 1) {
       setState(() {
         users = [];
