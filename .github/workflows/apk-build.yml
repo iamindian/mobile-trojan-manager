@@ -3,10 +3,11 @@ name: Build APK
 on:
   push:
     branches: [master]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -32,13 +33,19 @@ jobs:
         run: |
           printf 'keyAlias=androiddebugkey\nkeyPassword=android\nstoreFile=%s/.android/debug.keystore\nstorePassword=android\n' "$HOME" > android/key.properties
           mkdir -p out
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then VERSION="${GITHUB_REF_NAME}"; else VERSION="v$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)"; fi
           flutter build apk --release --target-platform android-arm64
-          cp build/app/outputs/apk/release/app-release.apk out/mobile-trojan-manager-v1.0.0-arm64-v8a.apk
+          cp build/app/outputs/apk/release/app-release.apk "out/mobile-trojan-manager-${VERSION}-arm64-v8a.apk"
           flutter build apk --release --target-platform android-arm
-          cp build/app/outputs/apk/release/app-release.apk out/mobile-trojan-manager-v1.0.0-armeabi-v7a.apk
+          cp build/app/outputs/apk/release/app-release.apk "out/mobile-trojan-manager-${VERSION}-armeabi-v7a.apk"
           for f in out/*.apk; do echo "$f"; unzip -l "$f" | grep 'lib/'; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mobile-trojan-manager-apk
           path: out/*.apk
           if-no-files-found: error
+      - name: Publish GitHub Release (tag pushes only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/*.apk --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
