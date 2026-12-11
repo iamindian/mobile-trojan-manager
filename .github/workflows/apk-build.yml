@@ -27,6 +27,18 @@ jobs:
         with:
           flutter-version: 1.5.4-hotfix.2
           channel: stable
+      - name: Fetch Dart packages
+        run: flutter pub get
+      - name: Replace sunset jcenter() with mavenCentral() in Flutter SDK and plugin Gradle files
+        # jcenter.bintray.com is shut down and now rate-limits (HTTP 429), which breaks Gradle
+        # dependency resolution. android/build.gradle already uses mavenCentral(); the Flutter 1.5.4
+        # SDK's flutter.gradle and the shared_preferences plugin still hardcode jcenter().
+        run: |
+          files="$FLUTTER_ROOT/packages/flutter_tools/gradle/flutter.gradle"
+          files="$files $(find "$PUB_CACHE/hosted" -path '*/android/*' -name '*.gradle' 2>/dev/null | sort -u)"
+          for f in $files; do
+            if grep -q 'jcenter()' "$f"; then sed -i 's/jcenter()/mavenCentral()/g' "$f"; echo "patched $f"; fi
+          done
       - name: Test REST API integration
         run: flutter test test/service_test.dart test/settings_test.dart
       - name: Build release APK with arm + arm64 (debug-signed, per android/app/build.gradle)
